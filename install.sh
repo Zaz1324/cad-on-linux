@@ -2,6 +2,7 @@
 # Install CAD programs on Ubuntu with Wine, from your own licensed installation files.
 #
 #   ./install.sh deps                 system packages (asks for your password through sudo)
+#   ./install.sh tools                the few tools AutoCAD needs, without root (instead of deps)
 #   ./install.sh autocad MEDIA        AutoCAD 2027: Autodesk's Create Installer .exe, or an
 #                                     unpacked install image. You accept Autodesk's terms.
 #   ./install.sh solidworks SETUP     SOLIDWORKS 2026: SolidWorksSetup.exe
@@ -22,10 +23,18 @@ deps)
     "$here/scripts/deps-ubuntu.sh"
     fetch_pinned "$AUTODESK_URL" "$AUTODESK_COMMIT" "$autodesk"
     bash "$autodesk/scripts/phase0-setup.sh" ;;
+tools)
+    exec "$here/scripts/tools-rootless.sh" ;;
 autocad)
     [[ $# -ge 2 && -e "$2" ]] || die "give the AutoCAD download or image folder: ./install.sh autocad MEDIA"
     media="$(readlink -f "$2")"; shift 2
     fetch_pinned "$AUTODESK_URL" "$AUTODESK_COMMIT" "$autodesk"
+    use_rootless_tools
+    # upstream v0.5.0 cannot read the release of an unpacked AutoCAD image and assumes 2026
+    if [[ -d "$media" ]]; then
+        year="$(autocad_image_year "$media")"
+        [[ -z "$year" ]] || export INV_YEAR="$year"
+    fi
     exec bash "$autodesk/scripts/install.sh" --product autocad --skip-packages "$media" "$@" ;;
 solidworks)
     [[ $# -ge 2 && -e "$2" ]] || die "give Dassault's setup file or an installation folder"

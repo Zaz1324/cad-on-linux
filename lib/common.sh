@@ -36,3 +36,16 @@ solidworks_media_year() {
     tr -d '\0' < "$1/sldim/sldim.xml" 2>/dev/null | LC_ALL=C grep -aoE '20[0-9]{2} SP[0-9]+' |
         sort | uniq -c | sort -rn | awk 'NR == 1 { print $2 }'
 }
+
+# Put the tools of scripts/tools-rootless.sh, if there are any, on the search paths.
+use_rootless_tools() {
+    local root="$COL_DATA/tools/root"
+    [[ -d "$root/usr/bin" ]] || return 0
+    export PATH="$root/usr/bin:$PATH"
+    export LD_LIBRARY_PATH="$root/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+}
+
+# autocad_image_year DIR: the release in an unpacked AutoCAD image's manifest, for example 2027.
+autocad_image_year() {
+    sed -n 's/.*<Release>\(20[0-9][0-9]\)<.*/\1/p' "$1"/manifest/app.acad.*.xml 2>/dev/null | head -n 1
+}

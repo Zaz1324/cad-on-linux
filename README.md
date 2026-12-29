@@ -24,6 +24,9 @@ repository, and nothing here changes or bypasses their licensing.
 ./install.sh solidworks ~/Downloads/SolidWorksSetup.exe
 ```
 
+Without root, `./install.sh tools` replaces `deps` for AutoCAD. Start it with `./run.sh autocad`: on a
+laptop with two graphics cards it uses the NVIDIA one (`CAD_GPU=integrated` to save power).
+
 AutoCAD already installed on a Windows disk in the same computer? Mount it read-only. The install
 image can be rebuilt from Autodesk's download cache, with every package checked against the SHA-256
 in Autodesk's manifests:
