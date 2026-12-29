@@ -9,7 +9,7 @@ and the graphics card used directly.
 |---|---|---|---|---|
 | AutoCAD 2027.1 | yes | yes, signs in with an education licence | yes: 2D, 3D boolean, DWG, PDF | not measured yet |
 | SOLIDWORKS 2026 | not tested yet | not tested yet | not tested yet | not measured |
-| SOLIDWORKS 2022 | experiment | not tested yet | not tested yet | not measured |
+| SOLIDWORKS 2022 SP3.1 | yes (experiment) | yes, with a school's network licence | not tested yet | not measured |
 
 Test machine: Ubuntu 26.04 (GNOME, Wayland), Core i7-14650HX, Intel UHD + RTX 5060 Laptop.
 
@@ -25,7 +25,8 @@ repository, and nothing here changes or bypasses their licensing.
 ```
 
 Without root, `./install.sh tools` replaces `deps` for AutoCAD. Start it with `./run.sh autocad`: on a
-laptop with two graphics cards it uses the NVIDIA one (`CAD_GPU=integrated` to save power).
+laptop with two graphics cards it uses the NVIDIA one (`CAD_GPU=integrated` to save power). The same
+goes for `./run.sh solidworks`.
 
 AutoCAD already installed on a Windows disk in the same computer? Mount it read-only. The install
 image can be rebuilt from Autodesk's download cache, with every package checked against the SHA-256
@@ -60,6 +61,11 @@ Check an installation with `tests/autocad/run.sh`: it draws, saves, opens the fi
 
 - The first start, before signing in, showed a white start page and a ribbon cut off at the bottom.
   Both were gone after signing in.
+- SOLIDWORKS says "Cannot find license file (-1,359,2)" with a network licence until it knows the
+  licence server: `./install.sh solidworks-server PORT@HOST`. On a Windows computer that has it, the
+  address is `SW_D_LICENSE_FILE` in `HKLM\Software\FLEXlm License Manager`.
+- SOLIDWORKS 2022: the licence agreement window was empty, the Toolbox standards were not installed,
+  and the automatic feature test cannot connect ("class does not support automation").
 - AutoCAD sees only the folder `~/Inventor` (drive D:) and its own drive C:.
 
 ## Help

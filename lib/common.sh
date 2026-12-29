@@ -70,4 +70,20 @@ use_run_in_menu() {
         [[ -f "$entry" ]] || continue
         sed -i "0,/^Exec=/s|^Exec=.*|Exec=\"$1/run.sh\" autocad %f|" "$entry"
     done
+    entry="${XDG_DATA_HOME:-$HOME/.local/share}/applications/solidworks-linux.desktop"
+    [[ ! -f "$entry" ]] || sed -i "0,/^Exec=/s|^Exec=.*|Exec=\"$1/run.sh\" solidworks %F|" "$entry"
 }
+
+# set_solidworks_server PORT@HOST: network licences (schools, companies) come from a licence server.
+# Dassault's Installation Manager writes its address there; a silent installation does not.
+set_solidworks_server() (
+    [[ "$1" =~ ^[0-9]+@[[:alnum:]._-]+$ ]] || die "give the licence server as PORT@HOST, for example 25734@licences.example.edu"
+    source "$COL_DATA/upstream/solidworks/lib/common.sh"
+    swl_use_wine
+    export WINEDEBUG=-all
+    local key
+    for key in 'HKLM\Software\FLEXlm License Manager' 'HKLM\Software\Wow6432Node\FLEXlm License Manager'; do
+        wine reg add "$key" /v SW_D_LICENSE_FILE /t REG_SZ /d "$1" /f >/dev/null || die "could not save the licence server"
+    done
+    echo "licence server: $1"
+)

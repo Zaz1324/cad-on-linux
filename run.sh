@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Start an installed program.
 #   ./run.sh autocad [drawing.dwg]
+#   ./run.sh solidworks [part.sldprt]
 # CAD_GPU=integrated keeps a laptop's NVIDIA GPU asleep. By default it is used when there is one.
 set -euo pipefail
 source "$(dirname "$(readlink -f "$0")")/lib/common.sh"
@@ -20,5 +21,12 @@ autocad)
     use_rootless_tools
     select_gpu
     exec bash "$COL_DATA/upstream/autodesk/scripts/launch.sh" --product autocad --year "${CAD_YEAR:-2027}" "$@" ;;
-*) die "usage: ./run.sh autocad [drawing.dwg]" ;;
+solidworks)
+    shift
+    # upstream chooses the integrated GPU unless told otherwise
+    if [[ "${CAD_GPU:-auto}" != integrated && -e /proc/driver/nvidia/version ]]; then
+        export SWL_GPU="${SWL_GPU:-nvidia}"
+    fi
+    exec "$COL_DATA/upstream/solidworks/bin/solidworks" "$@" ;;
+*) die "usage: ./run.sh autocad [drawing.dwg] | solidworks [part.sldprt]" ;;
 esac

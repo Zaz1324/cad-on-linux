@@ -8,6 +8,8 @@
 #   ./install.sh solidworks SETUP     SOLIDWORKS 2026: SolidWorksSetup.exe
 #   ./install.sh solidworks FOLDER    a complete SOLIDWORKS installation folder. 2026 is the
 #                                     version upstream supports, others are experiments.
+#   ./install.sh solidworks-server PORT@HOST
+#                                     the licence server, if your school or company has one
 #
 # Nothing here contains, downloads from third parties, or bypasses the licensing of these programs.
 set -euo pipefail
@@ -51,9 +53,14 @@ solidworks)
         [[ "$year" == 2026 ]] || warn "SOLIDWORKS $year is an experiment, only 2026 is known to work"
         data="${SWL_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/solidworks-linux}"
         mkdir -p "$data"; echo "$year" > "$data/sw-year"
-        exec bash "$solidworks/install.sh" --no-deps --media "$media" "$@"
+        bash "$solidworks/install.sh" --no-deps --media "$media" "$@"
+    else
+        bash "$solidworks/install.sh" --no-deps "$@" "$media"
     fi
-    exec bash "$solidworks/install.sh" --no-deps "$@" "$media" ;;
+    use_run_in_menu "$here" ;;
+solidworks-server)
+    [[ -d "$solidworks" ]] || die "install SOLIDWORKS first"
+    set_solidworks_server "${2:-}" ;;
 *)
     sed -n '2,/^set /p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 2 ;;
 esac
