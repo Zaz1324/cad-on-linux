@@ -55,6 +55,20 @@ test machine under Linux, with the performance power profile:
 The Windows numbers from the same machine are still missing, so nothing is claimed about the
 difference yet. The goal is 10% or less.
 
+`benchmark/solidworks-large.sh` makes eight parts and an assembly of 600 components in the running
+SOLIDWORKS, and times the usual steps. SOLIDWORKS 2022 on the test machine, balanced power profile:
+
+| 600 components, fully loaded | RTX 5060 Laptop | Intel UHD |
+|---|---|---|
+| Rotate by one step, shaded | 13 ms | 48 ms |
+| Redraw, shaded | 8 ms | 55 ms |
+| Redraw, shaded with edges | 37 ms | 119 ms |
+| Open the assembly after a fresh start | 2.7 s | 2.7 s |
+
+Adding one more part to it took 0.73 s, because Wine drew the scroll bars of the feature tree again for
+every component. With `patches/wine/0901` and `0902` it takes 0.21 s. The parts are simple and have no
+mates, so real assemblies of this size will be slower.
+
 Check an installation with `tests/autocad/run.sh`: it draws, saves, opens the file again and plots.
 
 ## Known problems

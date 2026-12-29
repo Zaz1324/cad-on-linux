@@ -1,0 +1,17 @@
+Subject: uxtheme: Compare image names without the locale
+
+Drawing any themed control looks up its image by name. lstrcmpiW() is a
+linguistic comparison and took a quarter of the drawing time.
+
+diff --git a/dlls/uxtheme/msstyles.c b/dlls/uxtheme/msstyles.c
+--- a/dlls/uxtheme/msstyles.c
++++ b/dlls/uxtheme/msstyles.c
+@@ -1335,7 +1335,7 @@
+     img = tc->tf->images;
+     while (img)
+     {
+-        if (lstrcmpiW (szFile, img->name) == 0)
++        if (wcsicmp (szFile, img->name) == 0) /* resource names, no need for a linguistic comparison */
+         {
+             TRACE ("found %p %s: %p\n", img, debugstr_w (img->name), img->image);
+             *hasAlpha = img->hasAlpha;

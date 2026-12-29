@@ -1,0 +1,61 @@
+Subject: comctl32/treeview: Don't draw the scroll bars again when nothing has changed
+
+TVM_SETITEM with a text updates the scroll bars, and SetScrollInfo() draws
+them each time. SOLIDWORKS sets the text of every component in its feature
+tree when one is added, so with 600 components the scroll bars were drawn
+over a thousand times and adding one part took 0.7 seconds.
+
+diff --git a/dlls/comctl32/treeview.c b/dlls/comctl32/treeview.c
+--- a/dlls/comctl32/treeview.c
++++ b/dlls/comctl32/treeview.c
+@@ -2812,6 +2812,20 @@
+     }
+ }
+ 
++/* SetScrollInfo() draws the scroll bar even if nothing changes. This is called for each change of an item,
++ * and drawing it that often takes most of the time in a tree with many items. */
++static void
++TREEVIEW_SetScrollInfo(const TREEVIEW_INFO *infoPtr, int bar, UINT shown, const SCROLLINFO *si)
++{
++    SCROLLINFO old = {.cbSize = sizeof(old), .fMask = SIF_POS|SIF_RANGE|SIF_PAGE};
++
++    if ((infoPtr->uInternalStatus & shown) && GetScrollInfo(infoPtr->hwnd, bar, &old) &&
++        old.nMin == si->nMin && old.nMax == si->nMax && old.nPage == si->nPage && old.nPos == si->nPos)
++        return;
++
++    SetScrollInfo(infoPtr->hwnd, bar, si, TRUE);
++}
++
+ /* Computes treeHeight and treeWidth and updates the scroll bars.
+  */
+ static void
+@@ -2885,7 +2899,7 @@
+            si.nPos  = infoPtr->firstVisible->visibleOrder;
+            si.nMax  = infoPtr->maxVisibleOrder - 1;
+ 
+-           SetScrollInfo(hwnd, SB_VERT, &si, TRUE);
++           TREEVIEW_SetScrollInfo(infoPtr, SB_VERT, TV_VSCROLL, &si);
+ 
+            if (!(infoPtr->uInternalStatus & TV_VSCROLL))
+                ShowScrollBar(hwnd, SB_VERT, TRUE);
+@@ -2919,9 +2933,9 @@
+ 
+ 	if (!(infoPtr->uInternalStatus & TV_HSCROLL))
+ 	    ShowScrollBar(hwnd, SB_HORZ, TRUE);
+-	infoPtr->uInternalStatus |= TV_HSCROLL;
+ 
+-	SetScrollInfo(hwnd, SB_HORZ, &si, TRUE);
++	TREEVIEW_SetScrollInfo(infoPtr, SB_HORZ, TV_HSCROLL, &si);
++	infoPtr->uInternalStatus |= TV_HSCROLL;
+ 	TREEVIEW_HScroll(infoPtr,
+ 	                MAKEWPARAM(SB_THUMBPOSITION, scrollX));
+     }
+@@ -5177,7 +5191,7 @@
+ 	UpdateWindow(infoPtr->hwnd);
+     }
+ 
+-    if (nScrollCode != SB_THUMBTRACK)
++    if (nScrollCode != SB_THUMBTRACK && GetScrollPos(infoPtr->hwnd, SB_HORZ) != scrollX)
+        SetScrollPos(infoPtr->hwnd, SB_HORZ, scrollX, TRUE);
+ 
+     return 0;
