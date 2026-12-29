@@ -1,5 +1,5 @@
-FILEDIA 0
-CMDDIA 0
+(setq old (mapcar 'getvar '("FILEDIA" "CMDDIA" "OSMODE")))
+(mapcar 'setvar '("FILEDIA" "CMDDIA") '(0 0))
 (setvar "OSMODE" 0)
 (command "_.-LAYER" "_M" "PARTS" "_C" "1" "" "")
 (command "_.LINE" "0,0" "100,0" "100,50" "0,50" "_C")
@@ -13,3 +13,4 @@ CMDDIA 0
 (command "_.ZOOM" "_E")
 (command "_.SAVEAS" "2018" "D:\\cad-test\\part.dwg")
 (command "_.-PLOT" "_Y" "Model" "DWG To PDF.pc3" "ISO full bleed A4 (297.00 x 210.00 MM)" "_M" "_L" "_N" "_E" "_F" "_C" "_Y" "monochrome.ctb" "_Y" "_A" "D:\\cad-test\\part.pdf" "_N" "_Y")
+(mapcar 'setvar '("FILEDIA" "CMDDIA" "OSMODE") old)

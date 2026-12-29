@@ -22,7 +22,8 @@ case "${1:-}" in
 deps)
     "$here/scripts/deps-ubuntu.sh"
     fetch_pinned "$AUTODESK_URL" "$AUTODESK_COMMIT" "$autodesk"
-    bash "$autodesk/scripts/phase0-setup.sh" ;;
+    # upstream reads apt's English output ("Candidate:"), which fails in other languages
+    LC_ALL=C bash "$autodesk/scripts/phase0-setup.sh" ;;
 tools)
     exec "$here/scripts/tools-rootless.sh" ;;
 autocad)
