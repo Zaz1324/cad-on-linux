@@ -1,0 +1,106 @@
+diff --git a/bin/solidworks b/bin/solidworks
+index 8fa0feb..9db504a 100755
+--- a/bin/solidworks
++++ b/bin/solidworks
+@@ -78,7 +78,7 @@ drive_c="$WINEPREFIX/drive_c"
+ if [[ "${1:-}" == --edrawings ]]; then
+     shift
+     app=edrawings
+-    app_exe='Program Files/Common Files/eDrawings2026/eDrawings.exe'
++    app_exe='Program Files/Common Files/eDrawings'"$SWL_SW_YEAR"'/eDrawings.exe'
+     if [[ ! -f "$drive_c/$app_exe" ]]; then
+         app_exe='Program Files/SOLIDWORKS Corp/eDrawings/eDrawings.exe'
+     fi
+diff --git a/lib/common.sh b/lib/common.sh
+index a210c83..9ea4862 100644
+--- a/lib/common.sh
++++ b/lib/common.sh
+@@ -11,7 +11,8 @@ SWL_DATA="${SWL_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/solidworks-linux}"
+ SWL_WIN_MNT="${SWL_WIN_MNT:-}"            # e.g. /run/media/$USER/Windows; auto-detected if empty
+ SWL_WIN_USER="${SWL_WIN_USER:-}"          # Windows profile name; defaults to the Linux user name
+ 
+-SWL_SW_YEAR=2026                          # the SOLIDWORKS version this project installs
++# the SOLIDWORKS version to install; remembered for later starts from the menu
++export SWL_SW_YEAR="${SWL_SW_YEAR:-$(cat "$SWL_DATA/sw-year" 2>/dev/null || echo 2026)}"
+ 
+ # Wine
+ SWL_WINE_TAG="${SWL_WINE_TAG:-wine-11.23}"
+@@ -827,7 +828,7 @@ swl_sw_settings() {
+         fi
+     fi
+     [[ "$value" == [01] ]] || { swl_warn "SWL_PERF_PIPELINE must be 0 or 1, not '$value'"; return 0; }
+-    WINEDEBUG=-all wine reg add 'HKCU\Software\SolidWorks\SOLIDWORKS 2026\Performance' \
++    WINEDEBUG=-all wine reg add 'HKCU\Software\SolidWorks\SOLIDWORKS '"$SWL_SW_YEAR"'\Performance' \
+         /v 'Use Performance Pipeline 2020' /t REG_DWORD /d "$value" /f >/dev/null 2>&1 || return 0
+     [[ "$value" == 0 && -z "${SWL_PERF_PIPELINE:-}" ]] || touch "$marker"
+ }
+diff --git a/scripts/00-install-deps.sh b/scripts/00-install-deps.sh
+index bbb887c..3f84b49 100755
+--- a/scripts/00-install-deps.sh
++++ b/scripts/00-install-deps.sh
+@@ -11,7 +11,7 @@ source "$(dirname "$0")/../lib/common.sh"
+ . /etc/os-release
+ family=""
+ for id in $ID ${ID_LIKE:-}; do
+-    case "$id" in fedora|rhel) family=fedora; break ;; arch) family=arch; break ;; esac
++    case "$id" in fedora|rhel) family=fedora; break ;; arch) family=arch; break ;; ubuntu|debian) family=debian; break ;; esac
+ done
+ SUDO=sudo; [[ $EUID == 0 ]] && SUDO=
+ 
+@@ -37,6 +37,8 @@ arch)
+         mesa opencl-headers opencl-icd-loader pcsclite perl samba sane sdl2-compat unixodbc v4l-utils \
+         vulkan-headers vulkan-icd-loader wayland \
+         rsync python curl winetricks cabextract msitools 7zip mesa-utils xorg-xrdb xorg-xrandr psmisc ;;
++debian)
++    swl_die "on Ubuntu run cad-on-linux/install.sh deps, then install with --no-deps" ;;
+ *)
+     swl_die "unsupported distribution '$ID': install Wine's build dependencies, MinGW (x86_64 and i686), winetricks, cabextract, msitools, 7-Zip, glxinfo, xrdb, xrandr and fuser yourself" ;;
+ esac
+diff --git a/scripts/01-copy-from-windows.sh b/scripts/01-copy-from-windows.sh
+index 9598e15..6acd8cb 100755
+--- a/scripts/01-copy-from-windows.sh
++++ b/scripts/01-copy-from-windows.sh
+@@ -42,7 +42,7 @@ cp_tree() {
+ 
+ cp_tree "Program Files/SOLIDWORKS Corp/SOLIDWORKS"
+ cp_tree "Program Files/SOLIDWORKS Corp/eDrawings"
+-cp_tree "Program Files/Common Files/eDrawings2026"
++cp_tree "Program Files/Common Files/eDrawings$SWL_SW_YEAR"
+ cp_tree "Program Files/Common Files/SOLIDWORKS Shared"
+ cp_tree "Program Files/Common Files/Macrovision Shared"
+ cp_tree "Program Files (x86)/Common Files/SOLIDWORKS Shared"
+diff --git a/scripts/04-populate-prefix.sh b/scripts/04-populate-prefix.sh
+index cd2e2c0..5c1aebe 100755
+--- a/scripts/04-populate-prefix.sh
++++ b/scripts/04-populate-prefix.sh
+@@ -125,7 +125,7 @@ copy_tree() {  # real copies for data SOLIDWORKS writes to
+ }
+ link_tree "Program Files/SOLIDWORKS Corp/SOLIDWORKS"
+ link_tree "Program Files/SOLIDWORKS Corp/eDrawings"
+-link_tree "Program Files/Common Files/eDrawings2026"
++link_tree "Program Files/Common Files/eDrawings$SWL_SW_YEAR"
+ link_tree "Program Files/Common Files/SOLIDWORKS Shared"
+ link_tree "Program Files/Common Files/Macrovision Shared"
+ link_tree "Program Files (x86)/Common Files/SOLIDWORKS Shared"
+@@ -179,7 +179,7 @@ fi
+ 
+ # 5. File > Share remembers where it was closed. Before patch 0094 that was the corner of the screen;
+ #    without a stored position it opens like on Windows.
+-dialogs='HKCU\Software\SolidWorks\SOLIDWORKS 2026\User Interface\Dialogs'
++dialogs='HKCU\Software\SolidWorks\SOLIDWORKS '"$SWL_SW_YEAR"'\User Interface\Dialogs'
+ if wine reg query "$dialogs" /v WFShareDialog 2>/dev/null | grep -qE 'REG_SZ[[:space:]]+0,0,'; then
+     swl_log "File > Share: forgetting the position in the corner"
+     wine reg delete "$dialogs" /v WFShareDialog /f >/dev/null
+diff --git a/scripts/swregister.py b/scripts/swregister.py
+index cdbac74..7cf2330 100644
+--- a/scripts/swregister.py
++++ b/scripts/swregister.py
+@@ -287,7 +287,7 @@ def addin_entries():
+             continue
+         key = r"HKLM\Software\Classes\CLSID" + "\\" + clsid
+         server_key = key + r"\InprocServer32"
+-        application = r"HKLM\Software\SolidWorks\SOLIDWORKS 2026\Applications" + "\\" + title
++        application = r"HKLM\Software\SolidWorks\SOLIDWORKS %s\Applications" % os.environ.get("SWL_SW_YEAR", "2026") + "\\" + title
+         if not (reg_add(key, None, title)
+                 and reg_add(server_key, None, dll)
+                 and reg_add(server_key, "ThreadingModel", "Apartment")
