@@ -1,0 +1,219 @@
+Subject: winex11: Read OpenGL pictures back when the driver has no GLX_OML_sync_control
+
+Wine draws OpenGL in a child window off screen, and copies the result to the
+toplevel window after each swap. NVIDIA's driver writes the picture to the
+redirected window some time later and has no way to tell when, so Wine copied
+the previous picture, or black. SOLIDWORKS showed a black graphics area.
+glFinish, XSync, and a swap interval of 0 make it rarer but don't prevent it.
+
+Read the picture from the OpenGL buffer before the swap and present that copy.
+Drivers with GLX_OML_sync_control (Mesa) are not affected.
+
+diff --git a/dlls/winex11.drv/bitblt.c b/dlls/winex11.drv/bitblt.c
+--- a/dlls/winex11.drv/bitblt.c
++++ b/dlls/winex11.drv/bitblt.c
+@@ -1912,6 +1912,70 @@
+     return NULL;
+ }
+ 
++/* pixels_lock must be held */
++static void free_pixels( struct x11drv_client_surface *surface )
++{
++    if (surface->image) x11drv_image_destroy( surface->image );
++    if (surface->pixmap) XFreePixmap( gdi_display, surface->pixmap );
++    surface->image = NULL;
++    surface->pixmap = 0;
++    surface->pixmap_valid = FALSE;
++}
++
++void client_surface_free_pixels( struct x11drv_client_surface *surface )
++{
++    pthread_mutex_lock( &surface->pixels_lock );
++    free_pixels( surface );
++    pthread_mutex_unlock( &surface->pixels_lock );
++}
++
++/* set the picture which is presented for an offscreen client surface, from bottom-up BGRA pixels */
++BOOL client_surface_put_pixels( struct x11drv_client_surface *surface, const DWORD *bits, SIZE size )
++{
++    RECT rect = {0, 0, size.cx, size.cy};
++    BITMAPINFO info = {{0}};
++    XImage *ximage;
++    BOOL ret = FALSE;
++    GC gc;
++
++    pthread_mutex_lock( &surface->pixels_lock );
++
++    if (surface->pixmap && (surface->pixmap_size.cx != size.cx || surface->pixmap_size.cy != size.cy)) free_pixels( surface );
++    if (!surface->pixmap)
++    {
++        info.bmiHeader.biSize = sizeof(info.bmiHeader);
++        info.bmiHeader.biWidth = size.cx;
++        info.bmiHeader.biHeight = -size.cy;
++        info.bmiHeader.biPlanes = 1;
++        info.bmiHeader.biBitCount = 32;
++        info.bmiHeader.biSizeImage = size.cx * size.cy * 4;
++        if (!(surface->image = x11drv_image_create( &info, &surface->visual ))) goto done;
++        surface->pixmap = XCreatePixmap( gdi_display, surface->window, size.cx, size.cy, surface->visual.depth );
++        surface->pixmap_size = size;
++    }
++    else XSync( gdi_display, False ); /* the server may still be reading the previous picture */
++
++    ximage = surface->image->ximage;
++    if (ximage->bits_per_pixel != 32 || ximage->byte_order != LSBFirst || ximage->red_mask != 0xff0000 ||
++        ximage->blue_mask != 0xff)
++    {
++        free_pixels( surface );
++        goto done;
++    }
++    for (int y = 0; y < size.cy; y++)
++        memcpy( ximage->data + y * ximage->bytes_per_line, bits + (size_t)(size.cy - 1 - y) * size.cx, size.cx * 4 );
++
++    gc = XCreateGC( gdi_display, surface->pixmap, 0, NULL );
++    if (!put_shm_image( ximage, &surface->image->shminfo, surface->pixmap, gc, &rect, &rect ))
++        XPutImage( gdi_display, surface->pixmap, gc, ximage, 0, 0, 0, 0, size.cx, size.cy );
++    XFreeGC( gdi_display, gc );
++    ret = surface->pixmap_valid = TRUE;
++
++done:
++    pthread_mutex_unlock( &surface->pixels_lock );
++    return ret;
++}
++
+ static XRectangle *xrectangles_from_rects( const RECT *rects, UINT count )
+ {
+     XRectangle *xrects;
+diff --git a/dlls/winex11.drv/init.c b/dlls/winex11.drv/init.c
+--- a/dlls/winex11.drv/init.c
++++ b/dlls/winex11.drv/init.c
+@@ -269,6 +269,8 @@
+ 
+     TRACE( "%s\n", debugstr_client_surface( client ) );
+ 
++    client_surface_free_pixels( surface );
++    pthread_mutex_destroy( &surface->pixels_lock );
+     if (surface->colormap != default_colormap) XFreeColormap( gdi_display, surface->colormap );
+     if (surface->window) destroy_client_window( hwnd, surface->window );
+     if (surface->hdc_dst) NtGdiDeleteObjectApp( surface->hdc_dst );
+@@ -405,9 +407,14 @@
+         set_dc_drawable( surface->hdc_dst, window, &rect_dst, IncludeInferiors );
+     NtGdiExtSelectClipRgn( surface->hdc_dst, region, RGN_COPY );
+ 
++    pthread_mutex_lock( &surface->pixels_lock );
++    if (surface->pixmap_valid) SetRect( &rect, 0, 0, surface->pixmap_size.cx, surface->pixmap_size.cy );
++    else SetRect( &rect, 0, 0, rect_src.right - rect_src.left, rect_src.bottom - rect_src.top );
++    set_dc_drawable( surface->hdc_src, surface->pixmap_valid ? surface->pixmap : surface->window, &rect, IncludeInferiors );
+     NtGdiStretchBlt( surface->hdc_dst, 0, 0, rect_dst.right - rect_dst.left, rect_dst.bottom - rect_dst.top,
+                      surface->hdc_src, 0, 0, rect_src.right - rect_src.left, rect_src.bottom - rect_src.top, SRCCOPY, 0 );
+     XFlush( gdi_display );
++    pthread_mutex_unlock( &surface->pixels_lock );
+ 
+     if (region) NtGdiDeleteObjectApp( region );
+ }
+@@ -447,6 +454,8 @@
+ 
+     if (!(surface = client_surface_create( &x11drv_client_surface_funcs, hwnd, format, raw ))) goto failed;
+     surface->colormap = colormap;
++    surface->visual = visual;
++    pthread_mutex_init( &surface->pixels_lock, NULL );
+     rect = raw ? surface->client.monitor_rect : surface->client.virtual_rect;
+     if (!(surface->window = create_client_window( hwnd, rect, &visual, colormap ))) goto failed;
+ 
+diff --git a/dlls/winex11.drv/opengl.c b/dlls/winex11.drv/opengl.c
+--- a/dlls/winex11.drv/opengl.c
++++ b/dlls/winex11.drv/opengl.c
+@@ -1206,6 +1206,50 @@
+     return ret;
+ }
+ 
++/* Without GLX_OML_sync_control (NVIDIA) nothing tells when a picture has reached a redirected window. Copying it to
++ * the toplevel window too early shows the previous picture, or black, so read it from the GL buffer instead. */
++static BOOL read_surface_pixels( struct opengl_drawable *base, GLenum buffer )
++{
++    struct x11drv_client_surface *surface = impl_from_client_surface( base->client );
++    struct opengl_context *ctx = NtCurrentTeb()->glReserved2;
++    static const GLenum pack_names[] = {GL_PACK_ALIGNMENT, GL_PACK_ROW_LENGTH, GL_PACK_SKIP_ROWS, GL_PACK_SKIP_PIXELS};
++    GLint pack[ARRAY_SIZE(pack_names)], fbo = 0, pbo = 0, read_buffer = 0;
++    RECT rect = surface->client.raw ? surface->client.monitor_rect : surface->client.virtual_rect;
++    SIZE size = {rect.right - rect.left, rect.bottom - rect.top};
++    DWORD *bits;
++    BOOL ret;
++
++    if (!ctx || ctx->draw != base || ctx->read != base || size.cx <= 0 || size.cy <= 0 ||
++        !funcs->p_glBindFramebuffer || !funcs->p_glBindBuffer || !(bits = malloc( (size_t)size.cx * size.cy * 4 )))
++    {
++        client_surface_free_pixels( surface );
++        return FALSE;
++    }
++
++    funcs->p_glGetIntegerv( GL_READ_FRAMEBUFFER_BINDING, &fbo );
++    funcs->p_glGetIntegerv( GL_PIXEL_PACK_BUFFER_BINDING, &pbo );
++    if (fbo) funcs->p_glBindFramebuffer( GL_READ_FRAMEBUFFER, 0 );
++    if (pbo) funcs->p_glBindBuffer( GL_PIXEL_PACK_BUFFER, 0 );
++    funcs->p_glGetIntegerv( GL_READ_BUFFER, &read_buffer );
++    funcs->p_glReadBuffer( buffer );
++    for (int i = 0; i < ARRAY_SIZE(pack_names); i++)
++    {
++        funcs->p_glGetIntegerv( pack_names[i], pack + i );
++        funcs->p_glPixelStorei( pack_names[i], i ? 0 : 4 );
++    }
++
++    funcs->p_glReadPixels( 0, 0, size.cx, size.cy, GL_BGRA, GL_UNSIGNED_BYTE, bits );
++
++    for (int i = 0; i < ARRAY_SIZE(pack_names); i++) funcs->p_glPixelStorei( pack_names[i], pack[i] );
++    funcs->p_glReadBuffer( read_buffer );
++    if (pbo) funcs->p_glBindBuffer( GL_PIXEL_PACK_BUFFER, pbo );
++    if (fbo) funcs->p_glBindFramebuffer( GL_READ_FRAMEBUFFER, fbo );
++
++    ret = client_surface_put_pixels( surface, bits, size );
++    free( bits );
++    return ret;
++}
++
+ static void x11drv_surface_flush( struct opengl_drawable *base, UINT flags )
+ {
+     struct gl_drawable *gl = impl_from_opengl_drawable( base );
+@@ -1218,6 +1262,7 @@
+     if (InterlockedCompareExchange( &base->client->offscreen, 0, 0 ))
+     {
+         if (!(flags & GL_FLUSH_FINISHED)) funcs->p_glFinish();
++        if (!pglXWaitForSbcOML) read_surface_pixels( base, GL_FRONT_LEFT );
+         XFlush( gdi_display );
+     }
+ 
+@@ -1448,7 +1493,10 @@
+ 
+     TRACE( "drawable %s\n", debugstr_opengl_drawable( base ) );
+ 
+-    if (!(offscreen = InterlockedCompareExchange( &base->client->offscreen, 0, 0 )) ||
++    offscreen = InterlockedCompareExchange( &base->client->offscreen, 0, 0 );
++    if (offscreen && !pglXWaitForSbcOML) read_surface_pixels( base, GL_BACK_LEFT );
++
++    if (!offscreen ||
+         !ctx || !pglXSwapBuffersMscOML) pglXSwapBuffers( gdi_display, gl->drawable );
+     else
+     {
+diff --git a/dlls/winex11.drv/x11drv.h b/dlls/winex11.drv/x11drv.h
+--- a/dlls/winex11.drv/x11drv.h
++++ b/dlls/winex11.drv/x11drv.h
+@@ -374,8 +374,20 @@
+ 
+     HDC hdc_src;
+     HDC hdc_dst;
++
++    /* copy of the last picture, for drivers which don't tell when it has reached the window */
++    XVisualInfo visual;
++    pthread_mutex_t pixels_lock;
++    struct x11drv_image *image;
++    Pixmap pixmap;
++    SIZE pixmap_size;
++    BOOL pixmap_valid;
+ };
+ 
++struct x11drv_image;
++extern BOOL client_surface_put_pixels( struct x11drv_client_surface *surface, const DWORD *bits, SIZE size );
++extern void client_surface_free_pixels( struct x11drv_client_surface *surface );
++
+ extern struct x11drv_client_surface *impl_from_client_surface( struct client_surface *client );
+ 
+ extern void set_dc_drawable( HDC hdc, Drawable drawable, const RECT *rect, int mode );

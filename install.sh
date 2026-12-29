@@ -47,6 +47,9 @@ solidworks)
     "$here/scripts/deps-ubuntu.sh" --check >/dev/null || die "packages are missing, run: ./install.sh deps"
     fetch_pinned "$SOLIDWORKS_URL" "$SOLIDWORKS_COMMIT" "$solidworks"
     apply_patches "$solidworks" "$here"/patches/solidworks/*.patch
+    # our own Wine patches are built after the ones of upstream
+    rm -f "$solidworks"/wine/patches/09*.patch
+    cp "$here"/patches/wine/09*.patch "$solidworks/wine/patches/"
     if [[ -d "$media" ]]; then
         year="$(solidworks_media_year "$media")"
         [[ -n "$year" ]] || die "cannot tell the SOLIDWORKS version of $media (sldim/sldim.xml)"

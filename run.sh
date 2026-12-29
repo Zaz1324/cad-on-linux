@@ -2,8 +2,7 @@
 # Start an installed program.
 #   ./run.sh autocad [drawing.dwg]
 #   ./run.sh solidworks [part.sldprt]
-# CAD_GPU=nvidia or integrated chooses the graphics card of a laptop. The default is NVIDIA for AutoCAD
-# and the integrated one for SOLIDWORKS.
+# CAD_GPU=nvidia or integrated chooses the graphics card of a laptop. The default is NVIDIA if there is one.
 set -euo pipefail
 source "$(dirname "$(readlink -f "$0")")/lib/common.sh"
 
@@ -24,9 +23,12 @@ autocad)
     exec bash "$COL_DATA/upstream/autodesk/scripts/launch.sh" --product autocad --year "${CAD_YEAR:-2027}" "$@" ;;
 solidworks)
     shift
-    # upstream chooses the integrated GPU. On a laptop's NVIDIA GPU the graphics area stays black
-    # (driver 595, Xwayland), so that one is only used when asked for.
-    [[ "${CAD_GPU:-auto}" != nvidia ]] || export SWL_GPU=nvidia
+    # upstream chooses the integrated GPU of a laptop; NVIDIA needs patches/wine/0900
+    case "${CAD_GPU:-auto}" in
+        integrated) ;;
+        auto|nvidia) [[ ! -e /proc/driver/nvidia/version ]] || export SWL_GPU="${SWL_GPU:-nvidia}" ;;
+        *) die "CAD_GPU must be nvidia, integrated or auto" ;;
+    esac
     exec "$COL_DATA/upstream/solidworks/bin/solidworks" "$@" ;;
 *) die "usage: ./run.sh autocad [drawing.dwg] | solidworks [part.sldprt]" ;;
 esac
