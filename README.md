@@ -7,7 +7,7 @@ and the graphics card used directly.
 
 | | Installs | Starts | Draw and save | Speed compared with Windows |
 |---|---|---|---|---|
-| AutoCAD 2027.1 | yes | yes, on the NVIDIA card, up to the sign-in window | not tested yet | not measured |
+| AutoCAD 2027.1 | yes | yes, signs in with an education licence | yes: 2D, 3D boolean, DWG, PDF | not measured yet |
 | SOLIDWORKS 2026 | not tested yet | not tested yet | not tested yet | not measured |
 | SOLIDWORKS 2022 | experiment | not tested yet | not tested yet | not measured |
 
@@ -35,6 +35,32 @@ in Autodesk's manifests:
 scripts/autocad-image-from-windows.py /run/media/$USER/WINDOWS ~/autocad-image
 ./install.sh autocad ~/autocad-image
 ```
+
+## Speed
+
+`benchmark/autocad-bench.lsp` is one file for Windows and Linux: load it with `APPLOAD` in a saved
+drawing, type `CADBENCH`, and it writes `autocad-bench.csv` next to the drawing. Median times on the
+test machine under Linux, with the performance power profile:
+
+| Test | RTX 5060 Laptop | Intel UHD |
+|---|---|---|
+| Create 40,000 objects | 232 ms | 231 ms |
+| 100 boolean solids | 4174 ms | 4133 ms |
+| Regenerate | 46 ms | 50 ms |
+| Zoom out and in | 15 ms | 17 ms |
+| 72 views around the model, realistic | 721 ms | 770 ms |
+| Save | 878 ms | 948 ms |
+
+The Windows numbers from the same machine are still missing, so nothing is claimed about the
+difference yet. The goal is 10% or less.
+
+Check an installation with `tests/autocad/run.sh`: it draws, saves, opens the file again and plots.
+
+## Known problems
+
+- The first start, before signing in, showed a white start page and a ribbon cut off at the bottom.
+  Both were gone after signing in.
+- AutoCAD sees only the folder `~/Inventor` (drive D:) and its own drive C:.
 
 ## Help
 

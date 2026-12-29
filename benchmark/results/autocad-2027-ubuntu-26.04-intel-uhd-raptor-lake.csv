@@ -1,0 +1,7 @@
+test,runs,median_ms,best_ms,worst_ms
+create 40000 objects,1,231,231,231
+100 boolean solids,1,4133,4133,4133
+regenerate,9,50,48,79
+zoom out and in,9,17,12,19
+72 views around the model, realistic,5,770,717,792
+save,5,948,928,1128
