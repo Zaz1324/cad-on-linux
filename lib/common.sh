@@ -37,6 +37,19 @@ solidworks_media_year() {
         sort | uniq -c | sort -rn | awk 'NR == 1 { print $2 }'
 }
 
+# accept_solidworks_licence DIR [OPTION...]: a silent installation from a folder never shows Dassault's
+# licence agreement, so ask here. --accept-eula answers it in advance.
+accept_solidworks_licence() {
+    local dir="$1" option text answer=""; shift
+    for option in "$@"; do [[ "$option" != --accept-eula ]] || return 0; done
+    text="$dir/sldim/lang/english/eula.htm"
+    [[ "${LANG:-}" != tr* || ! -f "$dir/sldim/lang/turkish/eula.htm" ]] || text="$dir/sldim/lang/turkish/eula.htm"
+    [[ -f "$text" ]] || die "the licence agreement is missing from $dir (sldim/lang/english/eula.htm)"
+    printf '\nInstalling SOLIDWORKS means accepting the Dassault Systemes licence agreement:\n  file://%s\n' "${text// /%20}" >&2
+    read -rp "Type 'yes' if you have read it and accept it: " answer || true
+    [[ "$answer" == yes ]] || die "the licence agreement was not accepted, nothing was installed"
+}
+
 # Put the tools of scripts/tools-rootless.sh, if there are any, on the search paths.
 use_rootless_tools() {
     local root="$COL_DATA/tools/root"

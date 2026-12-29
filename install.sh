@@ -41,6 +41,7 @@ autocad)
 solidworks)
     [[ $# -ge 2 && -e "$2" ]] || die "give Dassault's setup file or an installation folder"
     media="$(readlink -f "$2")"; shift 2
+    [[ ! -d "$media" ]] || accept_solidworks_licence "$media" "$@"
     "$here/scripts/deps-ubuntu.sh" --check >/dev/null || die "packages are missing, run: ./install.sh deps"
     fetch_pinned "$SOLIDWORKS_URL" "$SOLIDWORKS_COMMIT" "$solidworks"
     apply_patches "$solidworks" "$here"/patches/solidworks/*.patch
