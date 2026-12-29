@@ -7,7 +7,7 @@ export WINEPREFIX="${INV_PREFIX:-$HOME/.wine-autocad2027}" WINEDEBUG=-all
 wine="$(ls -d "${XDG_DATA_HOME:-$HOME/.local/share}"/inventor-on-linux/winum-*/bin/wine | sort -V | tail -1)"
 out="$(readlink -f "$WINEPREFIX/dosdevices/d:")/cad-test"
 mkdir -p "$out"; rm -f "$out"/part.*; cp "$here"/*.scr "$out/"
-cd "$out"   # a folder on a Wine drive: outside of one, AutoCAD cannot load its template
+cd "$out" || die "cannot open $out"   # a folder on a Wine drive: outside of one, AutoCAD cannot load its template
 console() { timeout 120 "$wine" 'C:\Program Files\Autodesk\AutoCAD 2027\accoreconsole.exe' "$@" /l en-US 2>/dev/null </dev/null | tr -d '\0\b\r'; }
 # the console engine switches AutoCAD's file dialogs off for good (FILEDIA): put the value back
 key='HKCU\Software\Autodesk\AutoCAD\R26.0\ACAD-A101:409\FixedProfile\General Configuration'
