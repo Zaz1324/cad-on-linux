@@ -49,3 +49,12 @@ use_rootless_tools() {
 autocad_image_year() {
     sed -n 's/.*<Release>\(20[0-9][0-9]\)<.*/\1/p' "$1"/manifest/app.acad.*.xml 2>/dev/null | head -n 1
 }
+
+# Make AutoCAD's menu entry start through run.sh, so it gets the same GPU choice and tools.
+use_run_in_menu() {
+    local entry
+    for entry in "${XDG_DATA_HOME:-$HOME/.local/share}"/applications/autodesk-autocad-20*.desktop; do
+        [[ -f "$entry" ]] || continue
+        sed -i "0,/^Exec=/s|^Exec=.*|Exec=\"$1/run.sh\" autocad %f|" "$entry"
+    done
+}

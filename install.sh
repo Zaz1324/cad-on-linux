@@ -35,7 +35,8 @@ autocad)
         year="$(autocad_image_year "$media")"
         [[ -z "$year" ]] || export INV_YEAR="$year"
     fi
-    exec bash "$autodesk/scripts/install.sh" --product autocad --skip-packages "$media" "$@" ;;
+    bash "$autodesk/scripts/install.sh" --product autocad --skip-packages "$media" "$@"
+    use_run_in_menu "$here" ;;
 solidworks)
     [[ $# -ge 2 && -e "$2" ]] || die "give Dassault's setup file or an installation folder"
     media="$(readlink -f "$2")"; shift 2

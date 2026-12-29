@@ -7,7 +7,7 @@ and the graphics card used directly.
 
 | | Installs | Starts | Draw and save | Speed compared with Windows |
 |---|---|---|---|---|
-| AutoCAD 2027 | not tested yet | not tested yet | not tested yet | not measured |
+| AutoCAD 2027.1 | yes | yes, on the NVIDIA card, up to the sign-in window | not tested yet | not measured |
 | SOLIDWORKS 2026 | not tested yet | not tested yet | not tested yet | not measured |
 | SOLIDWORKS 2022 | experiment | not tested yet | not tested yet | not measured |
 
