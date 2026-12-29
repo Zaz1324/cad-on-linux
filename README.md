@@ -83,7 +83,10 @@ Check an installation with `tests/autocad/run.sh`: it draws, saves, opens the fi
   `tests/solidworks/gl-child-window.c` checks it.
 - SOLIDWORKS on the Intel UHD graphics is slow. A small assembly takes about 38 ms to redraw and 75 ms
   to rotate by one step; on the RTX 5060 it is 7 and 15 ms. How that compares to Windows is not known yet.
-- SOLIDWORKS 2022: the licence agreement window and the Resources pane are empty.
+- SOLIDWORKS 2022 showed an empty licence agreement and an empty Resources pane: the prefix is created with
+  Wine's HTML component disabled, so `.htm` files were unknown. `patches/solidworks/0003` registers it, and
+  `tests/solidworks/web-pane.c` checks it. For an older installation run this once for `system32` and once
+  for `syswow64`: `wine 'C:\windows\system32\regsvr32.exe' 'C:\windows\system32\mshtml.dll'`.
 - SOLIDWORKS 2022's own installer breaks the 64-bit registration of `oleaut32.dll` under Wine, and
   macros and API programs then cannot connect. `patches/solidworks/0002` repairs it.
 - AutoCAD sees only the folder `~/Inventor` (drive D:) and its own drive C:.
