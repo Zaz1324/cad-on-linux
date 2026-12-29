@@ -1,0 +1,3 @@
+(setq s (ssget "_X"))
+(princ (strcat "\nRESULT entities=" (itoa (sslength s)) " solids=" (itoa (if (setq q (ssget "_X" '((0 . "3DSOLID")))) (sslength q) 0)) " layer=" (if (tblsearch "LAYER" "PARTS") "yes" "no") "\n"))
+(command "_.MASSPROP" (ssget "_X" '((0 . "3DSOLID"))) "" "_N")

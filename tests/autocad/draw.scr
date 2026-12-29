@@ -1,0 +1,15 @@
+FILEDIA 0
+CMDDIA 0
+(setvar "OSMODE" 0)
+(command "_.-LAYER" "_M" "PARTS" "_C" "1" "" "")
+(command "_.LINE" "0,0" "100,0" "100,50" "0,50" "_C")
+(command "_.CIRCLE" "50,25" "15")
+(command "_.-TEXT" "10,60" "5" "0" "cad-on-linux")
+(command "_.DIMLINEAR" "0,0" "100,0" "50,-15")
+(command "_.BOX" "150,0,0" "200,50,0" "30")
+(setq a (entlast))
+(command "_.CYLINDER" "175,25,0" "10" "30")
+(command "_.SUBTRACT" a "" (entlast) "")
+(command "_.ZOOM" "_E")
+(command "_.SAVEAS" "2018" "D:\\cad-test\\part.dwg")
+(command "_.-PLOT" "_Y" "Model" "DWG To PDF.pc3" "ISO full bleed A4 (297.00 x 210.00 MM)" "_M" "_L" "_N" "_E" "_F" "_C" "_Y" "monochrome.ctb" "_Y" "_A" "D:\\cad-test\\part.pdf" "_N" "_Y")
