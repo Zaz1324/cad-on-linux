@@ -13,20 +13,33 @@ and the graphics card used directly.
 
 Test machine: Ubuntu 26.04 (GNOME, Wayland), Core i7-14650HX, Intel UHD + RTX 5060 Laptop.
 
+![SOLIDWORKS 2022 on Ubuntu with the 600-component test assembly](docs/images/solidworks-2022.png)
+
+*SOLIDWORKS 2022 on the RTX 5060 with the 600-component test assembly (right side of the window cropped).*
+
+![AutoCAD 2027 on Ubuntu with an empty drawing](docs/images/autocad-2027.png)
+
+*AutoCAD 2027, signed in with an education licence (account name removed from the picture).*
+
 ## Install
 
 You need your own licence and installation files. Nothing of Autodesk or Dassault Systèmes is in this
 repository, and nothing here changes or bypasses their licensing.
 
 ```bash
+git clone https://github.com/Zaz1324/cad-on-linux
+cd cad-on-linux
 ./install.sh deps
+```
+
+### AutoCAD 2027
+
+```bash
 ./install.sh autocad ~/Downloads/Create_Installer_ACD_2027_1_1_English_WIN64.exe
-./install.sh solidworks ~/Downloads/SolidWorksSetup.exe
 ```
 
 Without root, `./install.sh tools` replaces `deps` for AutoCAD. Start it with `./run.sh autocad`: on a
 laptop with two graphics cards it uses the NVIDIA one (`CAD_GPU=integrated` to save power).
-`./run.sh solidworks` does the same.
 
 AutoCAD already installed on a Windows disk in the same computer? Mount it read-only. The install
 image can be rebuilt from Autodesk's download cache, with every package checked against the SHA-256
@@ -35,6 +48,34 @@ in Autodesk's manifests:
 ```bash
 scripts/autocad-image-from-windows.py /run/media/$USER/WINDOWS ~/autocad-image
 ./install.sh autocad ~/autocad-image
+```
+
+### SOLIDWORKS 2022
+
+This is the version that was tested here. It installs from a folder with the complete installation files:
+`setup.exe`, `sldim` and `swwi` must be in it.
+
+```bash
+./install.sh solidworks ~/solidworks-2022 --no-addins --no-3dexperience
+./install.sh solidworks-server PORT@HOST
+./run.sh solidworks
+```
+
+- The first command shows where the licence agreement is, asks if you accept it, and asks for your serial
+  number. It also builds a patched Wine, which took about half an hour on three efficiency cores.
+- The second command is only for a network licence from a school or company. The computer must reach that
+  server, so away from the campus or office you may need its VPN.
+- `--no-addins` leaves out Flow Simulation, Plastics and CAM. They have not been tried with 2022.
+- Plan for about 40 GB: 17 GB of installation files and 23 GB for Wine and the installed program.
+- `patches/solidworks/0002` and `0003` were added after the first installation and tested on it one by one.
+  A new installation from start to finish with all patches has not been done yet.
+
+### SOLIDWORKS 2026
+
+The version the upstream project supports. It has not been tried here.
+
+```bash
+./install.sh solidworks ~/Downloads/SolidWorksSetup.exe
 ```
 
 ## Speed
@@ -93,7 +134,10 @@ Check an installation with `tests/autocad/run.sh`: it draws, saves, opens the fi
 
 ## Help
 
-Reports from other computers are the most useful contribution now: see [CONTRIBUTING.md](CONTRIBUTING.md).
+Reports from other computers are the most useful contribution now. Open tasks are in the issues marked
+[help wanted](https://github.com/Zaz1324/cad-on-linux/labels/help%20wanted) and
+[good first issue](https://github.com/Zaz1324/cad-on-linux/labels/good%20first%20issue), and
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to start.
 
 ## Credits
 
@@ -104,5 +148,6 @@ This project adds Ubuntu support, hybrid graphics and measurements on top of the
 - [solidworks-linux](https://github.com/DavidsPaics/solidworks-linux) (SOLIDWORKS installer and Wine patches)
 - [Wine](https://www.winehq.org)
 
-They are downloaded at pinned commits, not copied here. Scripts are MIT; Wine patches are LGPL-2.1-or-later.
+They are downloaded at pinned commits, not copied here. Scripts are MIT ([LICENSE](LICENSE));
+the patches in `patches/wine` are LGPL-2.1-or-later like Wine itself ([COPYING.LIB](patches/wine/COPYING.LIB)).
 Not affiliated with Autodesk or Dassault Systèmes. AutoCAD and SOLIDWORKS are their trademarks.
