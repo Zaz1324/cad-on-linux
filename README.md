@@ -134,6 +134,16 @@ Check an installation with `tests/autocad/run.sh`: it draws, saves, opens the fi
 
 ## Help
 
+`scripts/doctor.sh` reports installed AutoCAD releases, the SOLIDWORKS release selected by its
+installer, and the available Wine builds, without starting a program or Wine. AutoCAD's year comes
+from the installed executable's folder; SOLIDWORKS uses the configured year or the installer's
+default (2026), not an independently verified file version. Wine build versions come from bundle
+names, SOLIDWORKS build metadata or an owning system package; missing version data is reported as
+unknown. It checks the usual installation locations and environment overrides (for example
+`INV_PREFIX`, `INV_WINE_HOME`, `SWL_DATA` and `WINEPREFIX`). AutoCAD selection is the default or
+the environment override; it does not execute a local `config.env` to discover custom settings.
+It does not print prefix paths, licence information or user names.
+
 Reports from other computers are the most useful contribution now. Open tasks are in the issues marked
 [help wanted](https://github.com/Zaz1324/cad-on-linux/labels/help%20wanted) and
 [good first issue](https://github.com/Zaz1324/cad-on-linux/labels/good%20first%20issue), and
